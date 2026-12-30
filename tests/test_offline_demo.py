@@ -53,8 +53,8 @@ class OfflineDemoTests(OfflineDemoCase):
         session = client.post('/api/learning/start', json={'concept_id': 'indexes'}).get_json()
         url = '/api/learning/' + session['id']
         self.assertEqual(session['stage'], 'explain')
-        for stage, expected in zip(('explain', 'defend', 'learn', 'transfer'),
-                                   ('defend', 'learn', 'transfer', 'complete')):
+        for stage, expected in zip(('explain', 'defend', 'apply', 'edge_case', 'transfer'),
+                                   ('defend', 'apply', 'edge_case', 'transfer', 'complete')):
             payload = {'stage': stage, 'answer': 'An index can speed up a lookup.'}
             response = client.post(url + '/advance', json=payload)
             self.assertEqual(response.status_code, 200)
@@ -69,15 +69,12 @@ class OfflineDemoTests(OfflineDemoCase):
             self.assertIn('attachment', exported.headers['Content-Disposition'])
             self.assertEqual(exported.get_json(), state)
 
-        self.assertEqual(len(state['history']), 4)
+        self.assertEqual(len(state['history']), 5)
         for entry in state['history']:
-            if entry['stage'] == 'learn':
-                self.assertNotIn('evaluation', entry)
-            else:
-                feedback = entry['evaluation']
-                self.assertEqual(feedback['engine'], 'offline_lexical_demo')
-                self.assertFalse(feedback['research_eligible'])
-                self.assertTrue(feedback['suggestions'])
+            feedback = entry['evaluation']
+            self.assertEqual(feedback['engine'], 'offline_lexical_demo')
+            self.assertFalse(feedback['research_eligible'])
+            self.assertTrue(feedback['suggestions'])
 
 
 if __name__ == '__main__':

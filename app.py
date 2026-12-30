@@ -9,7 +9,7 @@ from pathlib import Path
 
 from flask import Flask, jsonify, render_template, request
 
-from services.learning import PACKS, PACK_MAP, public_state, question_for
+from services.learning import PACKS, PACK_MAP, QUESTION_STAGES, public_state, question_for
 from services.evaluator import evaluate_interview_response
 
 app = Flask(__name__)
@@ -101,19 +101,29 @@ def advance(sid):
     pack = PACK_MAP[record['concept_id']]
     history = json.loads(record['history'])
     entry = {'stage': stage, 'answer': answer.strip()}
-    if stage != 'learn':
+    if stage in QUESTION_STAGES:
         provider = practice_provider()
         config = {} if FORCE_OFFLINE else {'provider': provider, 'model': os.environ.get('LLM_MODEL'), 'api_key': os.environ.get('LLM_API_KEY')}
         if provider != 'offline_semantic' and (not config['model'] or not config['api_key']):
             return jsonify(error='Live mode requires server LLM_MODEL and LLM_API_KEY.'), 503
-        try:
-            entry['evaluation'] = evaluate_interview_response(question_for(pack, stage), answer, provider_config=config)
-            # Raw provider output stays out of the student interface.
-            entry['evaluation'].pop('raw_response', None)
-        except (RuntimeError, ValueError) as exc:
-            return jsonify(error=str(exc)), 502
+        question = question_for(pack, stage)
+        for attempt in range(2):
+            try:
+                entry['evaluation'] = evaluate_interview_response(question, answer, provider_config=config)
+                # Raw provider output stays out of the student interface.
+                entry['evaluation'].pop('raw_response', None)
+                break
+            except (RuntimeError, ValueError) as exc:
+                if attempt == 1 or isinstance(exc, ValueError):
+                    return jsonify(error=str(exc)), 502
     history.append(entry)
-    next_stage = {'explain':'defend', 'defend':'learn', 'learn':'transfer', 'transfer':'complete'}[stage]
+    next_stage = {
+        'explain': 'defend',
+        'defend': 'apply',
+        'apply': 'edge_case',
+        'edge_case': 'transfer',
+        'transfer': 'complete',
+    }[stage]
     with connection() as conn:
         updated = conn.execute('UPDATE learning_sessions SET stage=?, history=? WHERE id=? AND stage=?',
             (next_stage, json.dumps(history), sid, stage))

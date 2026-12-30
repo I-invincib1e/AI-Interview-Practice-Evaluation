@@ -1,8 +1,8 @@
 'use strict';
 
 const $ = id => document.getElementById(id);
-const names = {explain: 'Explain', defend: 'Defend', learn: 'Learn', transfer: 'Transfer', complete: 'Complete'};
-const stages = ['explain', 'defend', 'learn', 'transfer'];
+const names = {explain: 'Explain', defend: 'Defend', apply: 'Apply', edge_case: 'Edge Case', transfer: 'Transfer', complete: 'Complete'};
+const stages = ['explain', 'defend', 'apply', 'edge_case', 'transfer'];
 const narrowScreen = '(max-width: 880px)';
 const subjects = {
   indexes: ['Databases', 'database', 'blue', 'How indexes speed up queries and when they slow down writes.'],
@@ -94,7 +94,7 @@ const drafts = new Map();
 const getTitle = id => concepts.find(c => c.id === id)?.title || 'Practice';
 const unfinished = v => v && v.stage !== 'complete';
 const recent = id => visits.find(v => v.concept_id === id && unfinished(v)) || visits.find(v => v.concept_id === id);
-const feedbackAvailable = stage => ['learn', 'transfer', 'complete'].includes(stage);
+const feedbackAvailable = stage => ['apply', 'edge_case', 'transfer', 'complete'].includes(stage);
 
 async function api(path, data) {
   const res = await fetch(path, data ? {
@@ -209,7 +209,7 @@ function renderSessions() {
     link.href = '#session/' + v.id;
     const detail = node('span');
     detail.append(node('strong', getTitle(v.concept_id)), node('small', unfinished(v) ?
-      'Step ' + (stages.indexOf(v.stage) + 1) + ' of 4 · ' + names[v.stage] : 'Completed · 4 of 4 steps'));
+      'Step ' + (stages.indexOf(v.stage) + 1) + ' of ' + stages.length + ' · ' + names[v.stage] : 'Completed · ' + stages.length + ' of ' + stages.length + ' questions'));
     link.append(topicIcon(v.concept_id), detail, node('span', unfinished(v) ? 'Resume' : 'Review'), icon('right'));
     $('session-list').append(link);
   }
@@ -256,7 +256,25 @@ function trailCard(item, stage) {
   if (e && feedbackAvailable(stage)) {
     if (e.engine === 'offline_lexical_demo') article.append(node('p', 'Offline keyword hints', 'hint-label'));
     if (e.engine === 'live_llm') article.append(node('p', 'AI feedback score: ' + e.overall_score + '/10', 'score'));
+    const criteria = e.criterion_scores && typeof e.criterion_scores === 'object' ? Object.values(e.criterion_scores) : [];
+    if (e.engine === 'live_llm' && criteria.length) {
+      const grid = node('div', '', 'rubric-grid');
+      for (const c of criteria) {
+        const card = node('div', '', 'criterion');
+        const head = node('div', '', 'criterion-head');
+        const ratio = c.max_score ? c.score / c.max_score : 0;
+        const tier = ratio >= 0.75 ? 'good' : ratio >= 0.4 ? 'mid' : 'low';
+        head.append(node('strong', c.name || 'Criterion'), node('span', c.score + ' / ' + c.max_score, 'criterion-badge ' + tier));
+        card.append(head);
+        if (c.feedback) card.append(node('p', c.feedback, 'criterion-feedback'));
+        grid.append(card);
+      }
+      article.append(grid);
+    }
     for (const tip of e.suggestions || []) article.append(node('p', tip, 'feedback'));
+    if (e.engine === 'live_llm' && e.followup_question) {
+      article.append(node('p', 'Follow-up check: ' + e.followup_question, 'followup'));
+    }
     if (e.flag_reason) article.append(node('p', e.flag_reason, 'warning'));
     for (const quote of e.evidence_quotes || []) article.append(node('blockquote', quote, 'quote'));
   }
@@ -265,9 +283,10 @@ function trailCard(item, stage) {
 
 const prompts = {
   explain: ['Your explanation', 'Describe how it works and give an example…', 'Continue to Defend', 'Start with an example', 'Think of a real situation where you’d use this concept. Walk through what happens and why.'],
-  defend: ['Your reasoning', 'Explain the trade-off or exception…', 'Continue to Learn', 'Defend your reasoning', 'Refer back to your explanation. You’ll see feedback after you submit this step.'],
-  learn: ['Your reflection', 'Try the activity and explain what changed in your thinking…', 'Continue to Transfer'],
-  transfer: ['Your solution', 'Apply the idea to this scenario and justify your decision…', 'Finish practice'],
+  defend: ['Your reasoning', 'Explain the trade-off or exception…', 'Continue to Apply', 'Defend your reasoning', 'Refer back to your explanation. You’ll see feedback and the lesson after you submit this step.'],
+  apply: ['Your implementation', 'Apply the concept to this practical scenario…', 'Continue to Edge Case'],
+  edge_case: ['Your edge-case analysis', 'Explain the boundary condition or failure mode…', 'Continue to Transfer'],
+  transfer: ['Your solution', 'Apply the idea to this new scenario and justify your decision…', 'Finish practice'],
 };
 
 function renderLesson(s) {
@@ -275,7 +294,7 @@ function renderLesson(s) {
   lesson.replaceChildren();
   lesson.hidden = !s.lesson;
   if (!s.lesson) return;
-  const block = s.stage === 'learn' ? lesson : node('details');
+  const block = s.stage === 'apply' ? lesson : node('details');
   if (block !== lesson) {
     block.append(node('summary', 'Review the lesson'));
     lesson.append(block);
@@ -330,15 +349,28 @@ function render(s) {
     step.append(number, names[stage]);
     $('steps').append(step);
   });
-  $('stage-label').textContent = done ? 'Practice complete' : 'Step ' + (index + 1) + ' of 4 · ' + names[s.stage];
-  $('question').textContent = done ? 'You finished all four steps.' :
-    s.stage === 'learn' ? 'What would you add to your answer?' : s.question;
+  $('stage-label').textContent = done ? 'Practice complete' : 'Step ' + (index + 1) + ' of ' + stages.length + ' · ' + names[s.stage];
+  $('question').textContent = done ? 'You finished all five questions.' : s.question;
   renderLesson(feedbackAvailable(s.stage) ? s : {});
   $('answer-form').hidden = done;
   $('complete-note').hidden = !done;
+  const summary = $('session-summary');
+  if (summary) {
+    const liveScores = s.history.map(h => h.evaluation).filter(e => e && e.engine === 'live_llm' && typeof e.overall_score === 'number');
+    if (done && liveScores.length) {
+      const total = liveScores.reduce((acc, e) => acc + e.overall_score, 0);
+      const maxTotal = liveScores.length * 10;
+      const avg = Math.round((total / liveScores.length) * 10) / 10;
+      summary.textContent = 'Session score: ' + (Math.round(total * 10) / 10) + ' / ' + maxTotal + ' (average ' + avg + '/10 across ' + liveScores.length + ' questions)';
+      summary.hidden = false;
+    } else {
+      summary.hidden = true;
+      summary.textContent = '';
+    }
+  }
   $('tip').hidden = index > 1;
   $('review-label').textContent = feedbackAvailable(s.stage) ? 'Your answers and feedback' : 'Review your explanation';
-  $('inline-trail').open = s.stage === 'learn';
+  $('inline-trail').open = s.stage === 'apply';
   placeTrail();
   if (!done) {
     const [label, placeholder, action, hintTitle, hint] = prompts[s.stage];

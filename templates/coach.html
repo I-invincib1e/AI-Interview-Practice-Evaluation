@@ -87,7 +87,8 @@
           </div>
         </form>
         <div id="complete-note" hidden>
-          <p>Compare your explanation with your solution to the new problem. What would you explain differently next time?</p>
+          <p id="session-summary" class="notice" hidden></p>
+          <p>Compare your answers and rubric feedback across all five questions. What would you explain differently next time?</p>
           <div class="actions"><a class="primary" href="#practice">Choose another concept<i data-icon="right"></i></a><button id="again" class="secondary"><i data-icon="repeat"></i>Practice again</button></div>
         </div>
       </article>
@@ -155,10 +156,11 @@
     <button class="icon-button" id="close" aria-label="Close guide"><i data-icon="close"></i></button>
   </div>
   <ol class="guide-steps">
-    <li><strong>Explain</strong>Describe a concept in your own words. Try a concrete example.</li>
-    <li><strong>Defend</strong>Answer a follow-up before seeing any feedback.</li>
-    <li><strong>Learn</strong>Read the lesson, check your feedback and try the activity.</li>
-    <li><strong>Transfer</strong>Apply the idea to a new scenario, then review or export your answers.</li>
+    <li><strong>Explain</strong>Describe a concept in your own words with a concrete example.</li>
+    <li><strong>Defend</strong>Answer a follow-up before unlocking feedback and the lesson.</li>
+    <li><strong>Apply</strong>Review the lesson and rubric feedback, then solve a practical scenario.</li>
+    <li><strong>Edge Case</strong>Reason through a boundary condition or failure mode.</li>
+    <li><strong>Transfer</strong>Apply the idea to a new situation, then review or export your 5-step trail.</li>
   </ol>
   <p class="notice" id="guide-mode"></p>
   <button class="primary" id="explore">Choose a concept<i data-icon="right"></i></button>

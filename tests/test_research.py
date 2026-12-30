@@ -32,8 +32,10 @@ class EvaluationTests(unittest.TestCase):
     def test_packs_have_distinct_transfer(self):
         self.assertEqual(len(PACKS),12)
         for pack in PACKS:
-            self.assertNotEqual(pack['explain'],pack['transfer'])
-            self.assertEqual(sum(c['max_score'] for c in question_for(pack,'transfer')['rubric']),10)
+            questions=[pack[stage] for stage in ('explain','defend','apply','edge_case','transfer')]
+            self.assertEqual(len(questions),len(set(questions)))
+            for stage in ('explain','defend','apply','edge_case','transfer'):
+                self.assertEqual(sum(c['max_score'] for c in question_for(pack,stage)['rubric']),10)
     def test_demo_is_not_research(self):
         result=evaluate_interview_response(question_for(PACKS[0],'explain'),'lookup storage writes query')
         self.assertFalse(result['research_eligible']);self.assertEqual(result['token_cost'],0)
@@ -100,6 +102,14 @@ class LiveSchemaTests(unittest.TestCase):
             actual=evaluate_interview_response(q,'Some answer',provider_config={'api_key':'test','model':'test'})
         self.assertEqual(actual['usage']['total_tokens'],123);self.assertIsNone(actual['token_cost'])
         self.assertEqual(actual['model'],'test-resolved');self.assertTrue(actual['research_eligible'])
+
+    def test_extract_json_strips_think_and_fences(self):
+        q=question_for(PACKS[0],'explain')
+        result={'criterion_scores':{c['id']:{'name':c['name'],'score':c['max_score'],'max_score':c['max_score'],'feedback':'Covered'} for c in q['rubric']},'overall_score':10,'evidence_quotes':['Some answer'],'suggestions':[],'followup_question':'Why?'}
+        wrapped=f"<think>internal reasoning</think>\n```json\n{json.dumps(result)}\n```"
+        with patch('services.evaluator.call_live_llm',return_value={'text':wrapped,'model':'qwen-test','usage':{}}):
+            actual=evaluate_interview_response(q,'Some answer',provider_config={'api_key':'test','model':'qwen-test','provider':'groq'})
+        self.assertEqual(actual['overall_score'],10)
 
     def test_groq_provider_uses_groq_openai_compatible_endpoint(self):
         from services.llm_service import call_live_llm

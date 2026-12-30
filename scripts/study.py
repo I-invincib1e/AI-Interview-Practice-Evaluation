@@ -23,7 +23,7 @@ def load_dataset(path):
         if not isinstance(sid,str) or not sid.strip() or sid in seen:
             raise ValueError('Unique nonempty sample_id required')
         seen.add(sid)
-        if row.get('concept_id') not in PACK_MAP or row.get('stage') not in ('explain','defend','transfer'):
+        if row.get('concept_id') not in PACK_MAP or row.get('stage') not in ('explain','defend','apply','edge_case','transfer'):
             raise ValueError('Invalid concept or stage')
         if row.get('source_type') not in ('student','authored','synthetic'):
             raise ValueError('source_type must be student, authored, or synthetic')

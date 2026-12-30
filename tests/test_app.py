@@ -47,18 +47,20 @@ class LearningTests(unittest.TestCase):
         learned = self.client.post(session + '/advance', json={
             'stage': 'defend', 'answer': 'Writes need to maintain the index.'
         }).get_json()
-        self.assertEqual(learned['stage'], 'learn')
+        self.assertEqual(learned['stage'], 'apply')
         self.assertEqual(learned['history'][0]['evaluation']['engine'], 'offline_lexical_demo')
+        self.assertEqual(learned['history'][1]['evaluation']['engine'], 'offline_lexical_demo')
         self.assertEqual(self.client.get(session + '/export').get_json(), learned)
 
     def test_complete_loop_persists_and_exports(self):
         state=self.client.post('/api/learning/start',json={'concept_id':'indexes'}).get_json();sid=state['id']
         self.assertNotIn('lesson',state)
-        for stage,next_stage in [('explain','defend'),('defend','learn'),('learn','transfer'),('transfer','complete')]:
+        for stage,next_stage in [('explain','defend'),('defend','apply'),('apply','edge_case'),('edge_case','transfer'),('transfer','complete')]:
             response=self.client.post(f'/api/learning/{sid}/advance',json={'stage':stage,'answer':'An index uses storage and adds work for writes.'})
             self.assertEqual(response.status_code,200)
             state=response.get_json();self.assertEqual(state['stage'],next_stage)
-        restored=self.client.get(f'/api/learning/{sid}').get_json();self.assertEqual(len(restored['history']),4)
+        restored=self.client.get(f'/api/learning/{sid}').get_json();self.assertEqual(len(restored['history']),5)
+        self.assertTrue(all('evaluation' in entry for entry in restored['history']))
         self.assertIn('attachment',self.client.get(f'/api/learning/{sid}/export').headers['Content-Disposition'])
     def test_stale_and_empty_requests_do_not_advance(self):
         sid=self.client.post('/api/learning/start',json={'concept_id':'http'}).get_json()['id']
@@ -71,6 +73,15 @@ class LearningTests(unittest.TestCase):
         with patch.object(server,'evaluate_interview_response',side_effect=RuntimeError('Provider failed')):
             self.assertEqual(self.client.post(f'/api/learning/{sid}/advance',json={'stage':'explain','answer':'Valid text'}).status_code,502)
         self.assertEqual(self.client.get(f'/api/learning/{sid}').get_json()['history'],[])
+
+    def test_live_advance_retries_once_on_transient_runtime_error(self):
+        sid=self.client.post('/api/learning/start',json={'concept_id':'http'}).get_json()['id']
+        eval_ok={'overall_score':8,'criterion_scores':{},'evidence_quotes':[],'suggestions':['Good.'],'followup_question':'Why?','engine':'live_llm'}
+        with patch.object(server,'evaluate_interview_response',side_effect=[RuntimeError('Temporary mismatch'),eval_ok]) as eval_mock:
+            res=self.client.post(f'/api/learning/{sid}/advance',json={'stage':'explain','answer':'Valid text'})
+        self.assertEqual(res.status_code,200)
+        self.assertEqual(eval_mock.call_count,2)
+        self.assertEqual(res.get_json()['stage'],'defend')
     def test_no_generated_research_results(self):
         self.assertEqual(self.client.get('/api/research/benchmark').get_json()['status'],'not_measured')
 

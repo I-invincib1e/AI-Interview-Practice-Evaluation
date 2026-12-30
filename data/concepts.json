@@ -76,9 +76,51 @@
           "description": "2 for a realistic trial such as replaying a typical insert stream and representative time ranges on comparable log data. 1 for an unspecified benchmark. 0 for no applicable measurement plan.",
           "max_score": 2
         }
+      ],
+      "apply": [
+        {
+          "id": "correctness",
+          "name": "Correctness",
+          "description": "4 for creating an index on email so the planner locates the matching row directly without scanning all 10 million rows. 2 for suggesting an index without explaining how the lookup uses email. 0 for indexing an unrelated column or claiming no index helps.",
+          "max_score": 4
+        },
+        {
+          "id": "reasoning",
+          "name": "Reasoning",
+          "description": "4 for explaining high selectivity on email and how traversing the index tree finds the row pointer in far fewer reads than a full scan. 2 for mentioning faster lookup without selectivity or pointer lookup. 0 for ignoring read mechanics.",
+          "max_score": 4
+        },
+        {
+          "id": "application",
+          "name": "Concrete application",
+          "description": "2 for tracing a concrete query such as WHERE email = 'a@b.com' traversing the email index to fetch one user record. 1 for naming SQL without tracing the lookup. 0 for no concrete example.",
+          "max_score": 2
+        }
+      ],
+      "edge_case": [
+        {
+          "id": "correctness",
+          "name": "Correctness",
+          "description": "4 for explaining low selectivity: when a boolean value matches a large fraction of rows, a sequential scan costs less than random index-plus-heap fetches. 2 for saying the column has only two values without linking it to fetch cost. 0 for claiming indexes are always faster.",
+          "max_score": 4
+        },
+        {
+          "id": "reasoning",
+          "name": "Reasoning",
+          "description": "4 for comparing many random page fetches via the index against fewer sequential disk/page reads in a table scan. 2 for noting planner cost without comparing I/O patterns. 0 for assuming the planner has a bug whenever it scans.",
+          "max_score": 4
+        },
+        {
+          "id": "application",
+          "name": "Concrete application",
+          "description": "2 for an example such as 80% of users having is_active = true so scanning the table beats hopping between index entries and table pages. 1 for a vague example. 0 for no example.",
+          "max_score": 2
+        }
       ]
     },
-    "status": "draft \u2014 requires expert review"
+    "status": "draft — requires expert review",
+    "apply": "Your users table has 10 million rows and queries frequently filter by email to fetch a user's profile. What index would you add and how would the query use it?",
+    "edge_case": "Why might a database query planner ignore an existing index on a boolean column like is_active and choose a sequential table scan instead?"
   },
   {
     "id": "transactions",
@@ -157,9 +199,51 @@
           "description": "Uses an appropriate example or applies reasoning to the stated situation.",
           "max_score": 2
         }
+      ],
+      "apply": [
+        {
+          "id": "correctness",
+          "name": "Correctness",
+          "description": "4 for wrapping both the inventory deduction and shipment insert in a single transaction that commits only if both succeed and rolls back on failure. 2 for mentioning transactions without rollback on partial failure. 0 for running separate auto-committed statements.",
+          "max_score": 4
+        },
+        {
+          "id": "reasoning",
+          "name": "Reasoning",
+          "description": "4 for explaining how atomicity prevents orphan shipments or lost inventory if a crash or constraint error happens mid-way. 2 for saying keeping them together is safer without the failure mechanism. 0 for ignoring partial failure.",
+          "max_score": 4
+        },
+        {
+          "id": "application",
+          "name": "Concrete application",
+          "description": "2 for outlining BEGIN, UPDATE inventory, INSERT shipment, and COMMIT/ROLLBACK on error. 1 for a partial code outline. 0 for no concrete flow.",
+          "max_score": 2
+        }
+      ],
+      "edge_case": [
+        {
+          "id": "correctness",
+          "name": "Correctness",
+          "description": "4 for identifying duplicate execution (double debit/transfer) because atomicity only protects a single transaction, not repeated client requests. 2 for noticing a retry problem without naming duplicate commit. 0 for claiming transactions automatically deduplicate retries.",
+          "max_score": 4
+        },
+        {
+          "id": "reasoning",
+          "name": "Reasoning",
+          "description": "4 for explaining why a network timeout hides the commit outcome and why an idempotency key or unique constraint inside the transaction prevents applying the same request twice. 2 for suggesting retries are risky without a guard. 0 for relying on rollback after commit.",
+          "max_score": 4
+        },
+        {
+          "id": "application",
+          "name": "Concrete application",
+          "description": "2 for storing a unique request/idempotency ID checked within the transaction so the second transfer attempt is rejected or returns the prior result. 1 for mentioning a unique key without tying it to the transaction. 0 for no concrete guard.",
+          "max_score": 2
+        }
       ]
     },
-    "status": "draft \u2014 requires expert review"
+    "status": "draft — requires expert review",
+    "apply": "How would you structure a database update that deducts inventory from a warehouse table and inserts a shipment record so neither change is saved without the other?",
+    "edge_case": "What happens if a client retries a timed-out transfer request when the server already committed the first transaction without an idempotency check?"
   },
   {
     "id": "normalization",
@@ -238,9 +322,51 @@
           "description": "2 for a workable design such as copying the address at checkout or storing an immutable address version ID. 1 for saying to keep history without a mechanism. 0 for relying on a link to the latest address alone.",
           "max_score": 2
         }
+      ],
+      "apply": [
+        {
+          "id": "correctness",
+          "name": "Correctness",
+          "description": "4 for using separate Students and Courses tables plus a join/enrollment table holding student_id and course_id foreign keys. 2 for splitting into two tables without a join table for the many-to-many link. 0 for duplicating full student/course details in one table.",
+          "max_score": 4
+        },
+        {
+          "id": "reasoning",
+          "name": "Reasoning",
+          "description": "4 for explaining how storing student and course attributes once prevents update/insert/delete anomalies while enrollments link them cleanly. 2 for mentioning reduced duplication without anomalies. 0 for ignoring many-to-many structure.",
+          "max_score": 4
+        },
+        {
+          "id": "application",
+          "name": "Concrete application",
+          "description": "2 for showing columns like students(id, name), courses(id, title), and enrollments(student_id, course_id). 1 for naming tables without keys. 0 for no concrete schema.",
+          "max_score": 2
+        }
+      ],
+      "edge_case": [
+        {
+          "id": "correctness",
+          "name": "Correctness",
+          "description": "4 for noting denormalization speeds up reads by avoiding expensive joins/aggregations while requiring disciplined updates or recomputation to keep copies consistent. 2 for naming read speed without the update burden. 0 for claiming denormalization has no downsides.",
+          "max_score": 4
+        },
+        {
+          "id": "reasoning",
+          "name": "Reasoning",
+          "description": "4 for explaining how duplicating derived values shifts work from read-time joins to write-time synchronization or eventual refresh, risking stale data if missed. 2 for mentioning stale data without the write trade-off. 0 for conflating denormalization with missing primary keys.",
+          "max_score": 4
+        },
+        {
+          "id": "application",
+          "name": "Concrete application",
+          "description": "2 for an example like storing precomputed order_total or daily_sales_count and updating it whenever line items change or via scheduled rebuild. 1 for a generic cache mention. 0 for no concrete case.",
+          "max_score": 2
+        }
       ]
     },
-    "status": "draft \u2014 requires expert review"
+    "status": "draft — requires expert review",
+    "apply": "You are designing tables for students and courses where each student can enroll in many courses and each course has many students. How would you organize the tables to avoid repeating student or course details?",
+    "edge_case": "When might a team intentionally denormalize a read-heavy reporting summary, and what write responsibility does that create?"
   },
   {
     "id": "http",
@@ -319,9 +445,51 @@
           "description": "Uses an appropriate example or applies reasoning to the stated situation.",
           "max_score": 2
         }
+      ],
+      "apply": [
+        {
+          "id": "correctness",
+          "name": "Correctness",
+          "description": "4 for using GET for fetching order history and POST for submitting a payment. 2 for choosing both methods without clear semantics. 0 for using GET to submit a payment.",
+          "max_score": 4
+        },
+        {
+          "id": "reasoning",
+          "name": "Reasoning",
+          "description": "4 for connecting GET to safe/idempotent reads (cacheable/repeatable) and POST to state-changing, non-idempotent payment creation. 2 for noting GET reads and POST writes without safety/idempotency. 0 for claiming GET and POST are interchangeable.",
+          "max_score": 4
+        },
+        {
+          "id": "application",
+          "name": "Concrete application",
+          "description": "2 for concrete examples like GET /orders?user=123 vs POST /payments with a JSON body. 1 for naming endpoints without request context. 0 for no concrete example.",
+          "max_score": 2
+        }
+      ],
+      "edge_case": [
+        {
+          "id": "correctness",
+          "name": "Correctness",
+          "description": "4 for explaining that while HTTPS encrypts the URL in transit, query parameters are recorded in browser history, server access logs, proxy logs, and Referer headers. 2 for mentioning logs or browser history alone. 0 for claiming HTTPS hides query strings everywhere.",
+          "max_score": 4
+        },
+        {
+          "id": "reasoning",
+          "name": "Reasoning",
+          "description": "4 for tracing how TLS stops network eavesdroppers yet leaves full URLs exposed at endpoints and intermediaries handling the request URI. 2 for saying URLs are visible without distinguishing transit vs endpoint logging. 0 for confusing URL encoding with encryption.",
+          "max_score": 4
+        },
+        {
+          "id": "application",
+          "name": "Concrete application",
+          "description": "2 for showing how GET /login?password=secret leaks the secret in server logs or shared browser history compared to POST over HTTPS. 1 for mentioning logs generally. 0 for no example.",
+          "max_score": 2
+        }
       ]
     },
-    "status": "draft \u2014 requires expert review"
+    "status": "draft — requires expert review",
+    "apply": "An API needs one endpoint to fetch a user's order history and another to submit a new payment. Which HTTP method suits each endpoint and why?",
+    "edge_case": "Why is sending a sensitive token or password in a GET query string risky even when the connection uses HTTPS?"
   },
   {
     "id": "passwords",
@@ -400,9 +568,51 @@
           "description": "Uses an appropriate example or applies reasoning to the stated situation.",
           "max_score": 2
         }
+      ],
+      "apply": [
+        {
+          "id": "correctness",
+          "name": "Correctness",
+          "description": "4 for hashing with a dedicated slow password hash (e.g. Argon2id/bcrypt) and a unique per-user random salt at signup, then re-hashing the login input with the stored salt/parameters and comparing using constant-time verification. 2 for hashing with salt without explaining verification. 0 for encrypting or comparing plaintext.",
+          "max_score": 4
+        },
+        {
+          "id": "reasoning",
+          "name": "Reasoning",
+          "description": "4 for explaining why one-way slow salted hashes prevent recovering plaintext while remaining verifiable on login. 2 for naming an algorithm without why salt and cost matter. 0 for claiming hashes are decrypted during login.",
+          "max_score": 4
+        },
+        {
+          "id": "application",
+          "name": "Concrete application",
+          "description": "2 for tracing signup (generate salt -> hash -> store salt+hash) and login (fetch record -> hash input -> verify match). 1 for sketching signup only. 0 for no concrete flow.",
+          "max_score": 2
+        }
+      ],
+      "edge_case": [
+        {
+          "id": "correctness",
+          "name": "Correctness",
+          "description": "4 for rehashing on the next successful login: verify against the stored legacy hash, then immediately compute and store the new stronger hash while the plaintext password is available in memory. 2 for forcing all users to reset passwords as the only option. 0 for trying to convert the old hash directly without the plaintext.",
+          "max_score": 4
+        },
+        {
+          "id": "reasoning",
+          "name": "Reasoning",
+          "description": "4 for explaining why one-way hashes cannot be transformed directly into a stronger hash without the original password, making login-time migration seamless. 2 for noting hashes are one-way without the upgrade trigger. 0 for assuming hashes can be decrypted and re-encrypted.",
+          "max_score": 4
+        },
+        {
+          "id": "application",
+          "name": "Concrete application",
+          "description": "2 for showing a version/prefix check on login (e.g., if stored hash uses old bcrypt cost, verify then save Argon2id hash). 1 for mentioning gradual migration without mechanism. 0 for no concrete mechanism.",
+          "max_score": 2
+        }
       ]
     },
-    "status": "draft \u2014 requires expert review"
+    "status": "draft — requires expert review",
+    "apply": "A new web app needs user registration and login. Describe the exact steps for storing a password at signup and verifying it at login.",
+    "edge_case": "If a service switches from an older hashing algorithm or lower cost factor to a stronger one, how can it upgrade existing users' hashes without resetting everyone's password?"
   },
   {
     "id": "cache",
@@ -481,9 +691,51 @@
           "description": "Uses an appropriate example or applies reasoning to the stated situation.",
           "max_score": 2
         }
+      ],
+      "apply": [
+        {
+          "id": "correctness",
+          "name": "Correctness",
+          "description": "4 for keying by product ID/version, setting a 5-minute TTL, and explicitly invalidating or updating the key when a product price is edited. 2 for using TTL alone without considering price updates. 0 for caching without a key strategy or expiration.",
+          "max_score": 4
+        },
+        {
+          "id": "reasoning",
+          "name": "Reasoning",
+          "description": "4 for explaining how explicit invalidation limits stale prices immediately while TTL bounds worst-case staleness if an event is missed. 2 for naming TTL or invalidation without their complementary roles. 0 for assuming cached prices auto-update.",
+          "max_score": 4
+        },
+        {
+          "id": "application",
+          "name": "Concrete application",
+          "description": "2 for a concrete flow like storing product:{id} with 300s TTL and deleting/updating it in the price-update handler (or reading DB directly at checkout). 1 for naming Redis commands without context. 0 for no concrete flow.",
+          "max_score": 2
+        }
+      ],
+      "edge_case": [
+        {
+          "id": "correctness",
+          "name": "Correctness",
+          "description": "4 for explaining that many concurrent requests miss an expired hot key simultaneously and all query the database at once, and naming a mitigation like request coalescing (single-flight), locking, or early refresh. 2 for describing simultaneous misses without a fix. 0 for saying expired keys always return stale data safely.",
+          "max_score": 4
+        },
+        {
+          "id": "reasoning",
+          "name": "Reasoning",
+          "description": "4 for tracing how parallel cache misses bypass the cache layer and amplify load on the origin database, and how coalescing/locking limits origin work to one rebuild. 2 for noting high DB load without the rebuild mechanism. 0 for blaming TTL alone.",
+          "max_score": 4
+        },
+        {
+          "id": "application",
+          "name": "Concrete application",
+          "description": "2 for an example like 1,000 requests hitting an expired homepage key where a mutex/single-flight lets one worker recompute while others wait or use stale-while-revalidate. 1 for naming mutex without scenario. 0 for no example.",
+          "max_score": 2
+        }
       ]
     },
-    "status": "draft \u2014 requires expert review"
+    "status": "draft — requires expert review",
+    "apply": "You want to cache product catalog pages for 5 minutes in Redis. What cache key, TTL, and invalidation or fallback strategy would you use when a price changes?",
+    "edge_case": "What is a cache stampede (thundering herd) when a popular key expires, and how can you prevent it from overloading the database?"
   },
   {
     "id": "complexity",
@@ -562,9 +814,51 @@
           "description": "Uses an appropriate example or applies reasoning to the stated situation.",
           "max_score": 2
         }
+      ],
+      "apply": [
+        {
+          "id": "correctness",
+          "name": "Correctness",
+          "description": "4 for putting the blocklist into a hash set and checking membership in O(1) average per event, reducing O(n*m) to O(n + m) time. 2 for suggesting a set or binary search without comparing both complexities. 0 for keeping nested loops.",
+          "max_score": 4
+        },
+        {
+          "id": "reasoning",
+          "name": "Reasoning",
+          "description": "4 for explaining that preprocessing the blocklist once trades O(m) memory/setup for constant-time lookups across all n events. 2 for stating the new Big-O without explaining the preprocessing trade-off. 0 for confusing O(n+m) with O(n*m).",
+          "max_score": 4
+        },
+        {
+          "id": "application",
+          "name": "Concrete application",
+          "description": "2 for showing building block_set = set(blocklist) once then checking uid in block_set (~150k ops vs ~5 billion comparisons). 1 for mentioning set() without numbers/loop context. 0 for no concrete example.",
+          "max_score": 2
+        }
+      ],
+      "edge_case": [
+        {
+          "id": "correctness",
+          "name": "Correctness",
+          "description": "4 for noting hash collisions can degrade lookup toward O(n) worst case and hash tables carry load-factor/pointer memory overhead compared with in-place O(n log n) sorting. 2 for mentioning either collisions or memory overhead alone. 0 for claiming hash tables are always O(1) with zero overhead.",
+          "max_score": 4
+        },
+        {
+          "id": "reasoning",
+          "name": "Reasoning",
+          "description": "4 for connecting poor hash functions/adversarial inputs to bucket chains and explaining how load factors reserve empty slots for speed. 2 for naming collisions without their effect on lookup. 0 for treating asymptotic average case as an absolute runtime guarantee.",
+          "max_score": 4
+        },
+        {
+          "id": "application",
+          "name": "Concrete application",
+          "description": "2 for an example such as memory-constrained embedded sorting vs a hash table experiencing collision-heavy keys or resizing spikes. 1 for a brief mention of resizing. 0 for no concrete case.",
+          "max_score": 2
+        }
       ]
     },
-    "status": "draft \u2014 requires expert review"
+    "status": "draft — requires expert review",
+    "apply": "Your code checks whether any user ID in a list of 100,000 login events appears in a blocklist of 50,000 IDs using nested loops. How would you speed it up and how does the complexity change?",
+    "edge_case": "Why can an O(n) hash-table lookup still degrade badly in the worst case or use more memory than an O(n log n) sort-based approach?"
   },
   {
     "id": "queues",
@@ -643,9 +937,51 @@
           "description": "2 for a counterexample with an earlier slow task and a later fast task that finishes first on another worker. 1 for two tasks without a clear finishing order. 0 for no example or one that requires reversing the dequeue order.",
           "max_score": 2
         }
+      ],
+      "apply": [
+        {
+          "id": "correctness",
+          "name": "Correctness",
+          "description": "4 for using a FIFO queue (enqueue/dequeue) for welcome emails and a LIFO stack (push/pop) for the Back button. 2 for getting one structure right. 0 for reversing them.",
+          "max_score": 4
+        },
+        {
+          "id": "reasoning",
+          "name": "Reasoning",
+          "description": "4 for linking arrival-order fairness in emails to FIFO and returning to the most recently visited page to LIFO. 2 for naming FIFO/LIFO without tying them to the user behaviors. 0 for treating both features identically.",
+          "max_score": 4
+        },
+        {
+          "id": "application",
+          "name": "Concrete application",
+          "description": "2 for tracing enqueue('u1'), enqueue('u2') -> dequeue returns 'u1', and visiting A -> B -> C then Back pops C to return to B. 1 for naming operations without a trace. 0 for no concrete trace.",
+          "max_score": 2
+        }
+      ],
+      "edge_case": [
+        {
+          "id": "correctness",
+          "name": "Correctness",
+          "description": "4 for identifying overflow/backpressure on a full bounded queue (reject, block, or drop policy) and permanent job loss when popping without acknowledgment/persistence before a crash. 2 for addressing one failure mode accurately. 0 for assuming queues never drop jobs or fill up.",
+          "max_score": 4
+        },
+        {
+          "id": "reasoning",
+          "name": "Reasoning",
+          "description": "4 for explaining why destructive pop removes the item before work finishes (requiring visibility timeout or ack) and why bounded capacity forces explicit backpressure. 2 for noting crash loss without acknowledgment/retry mechanics. 0 for ignoring failure behavior.",
+          "max_score": 4
+        },
+        {
+          "id": "application",
+          "name": "Concrete application",
+          "description": "2 for a scenario like a worker crashing mid-email so an ack-based queue re-queues after timeout, or a full bounded queue returning 429/blocking producers. 1 for a vague retry mention. 0 for no concrete scenario.",
+          "max_score": 2
+        }
       ]
     },
-    "status": "draft \u2014 requires expert review"
+    "status": "draft — requires expert review",
+    "apply": "You are building a notification worker that sends welcome emails in arrival order and a browser history Back button. Which data structure fits each feature and what operations do they use?",
+    "edge_case": "What happens if a circular buffer queue is fixed-size and fills up, or if a worker crashes immediately after popping a job from an in-memory queue?"
   },
   {
     "id": "async",
@@ -724,9 +1060,51 @@
           "description": "Uses an appropriate example or applies reasoning to the stated situation.",
           "max_score": 2
         }
+      ],
+      "apply": [
+        {
+          "id": "correctness",
+          "name": "Correctness",
+          "description": "4 for running the three independent I/O API calls concurrently (e.g. asyncio.gather / Promise.all) and offloading CPU-heavy PDF work to a worker/process pool if needed. 2 for running API calls concurrently without addressing the CPU step. 0 for awaiting all three API calls sequentially.",
+          "max_score": 4
+        },
+        {
+          "id": "reasoning",
+          "name": "Reasoning",
+          "description": "4 for explaining that overlapping network wait times cuts total I/O latency to the slowest call while keeping CPU work off the event loop prevents stalling I/O handlers. 2 for saying parallel API calls are faster without distinguishing I/O vs CPU. 0 for confusing concurrency with sequential execution.",
+          "max_score": 4
+        },
+        {
+          "id": "application",
+          "name": "Concrete application",
+          "description": "2 for showing gather(api1(), api2(), api3()) taking ~max latency instead of sum, then handing the combined data to a separate worker/process for PDF rendering. 1 for naming gather/Promise.all alone. 0 for no concrete example.",
+          "max_score": 2
+        }
+      ],
+      "edge_case": [
+        {
+          "id": "correctness",
+          "name": "Correctness",
+          "description": "4 for explaining that blocking the single event-loop thread starves/freezes all other concurrent requests until the synchronous work finishes. 2 for saying it slows down without identifying event-loop blocking. 0 for claiming async automatically runs the CPU loop in a background thread.",
+          "max_score": 4
+        },
+        {
+          "id": "reasoning",
+          "name": "Reasoning",
+          "description": "4 for tracing cooperative multitasking: the event loop only switches tasks at await points, so un-yielded CPU or blocking calls prevent other coroutines from being scheduled. 2 for noting single-threaded limits without cooperative yielding. 0 for assuming OS preemption happens between coroutines.",
+          "max_score": 4
+        },
+        {
+          "id": "application",
+          "name": "Concrete application",
+          "description": "2 for an example where time.sleep(2) or a synchronous image resize stalls unrelated health-check/API requests for 2 seconds. 1 for a generic freeze mention. 0 for no concrete example.",
+          "max_score": 2
+        }
       ]
     },
-    "status": "draft \u2014 requires expert review"
+    "status": "draft — requires expert review",
+    "apply": "An endpoint needs to fetch data from three independent external APIs and also generate a PDF summary. How should you run the three API calls compared to the PDF step?",
+    "edge_case": "What happens to other users' requests on an async single-threaded server if one handler runs a synchronous 2-second CPU loop or blocking sleep?"
   },
   {
     "id": "testing",
@@ -805,9 +1183,51 @@
           "description": "2 for concrete checks such as accepting 1 and 0 unchanged and expecting a validation error for -1 under a nonnegative rule. 1 for values without all expected results. 0 for no executable case or cases contradicting the stated rule.",
           "max_score": 2
         }
+      ],
+      "apply": [
+        {
+          "id": "correctness",
+          "name": "Correctness",
+          "description": "4 for covering normal division, rounding/fractional cents if applicable, and invalid inputs like people <= 0 or negative total with expected errors. 2 for testing only normal positive inputs. 0 for vague testing without expected outcomes.",
+          "max_score": 4
+        },
+        {
+          "id": "reasoning",
+          "name": "Reasoning",
+          "description": "4 for explaining how testing valid partitions, boundaries (people=1, total=0), and failure paths prevents silent wrong math or division-by-zero crashes. 2 for mentioning edge cases without why each matters. 0 for assuming callers always pass valid numbers.",
+          "max_score": 4
+        },
+        {
+          "id": "application",
+          "name": "Concrete application",
+          "description": "2 for specific input-output pairs like split_bill(100, 4) == 25, split_bill(10, 1) == 10, and split_bill(50, 0) raising ValueError. 1 for listing inputs without expected results. 0 for no concrete test cases.",
+          "max_score": 2
+        }
+      ],
+      "edge_case": [
+        {
+          "id": "correctness",
+          "name": "Correctness",
+          "description": "4 for explaining that mocks only verify your assumptions about the dependency, so schema changes, SQL errors, or real API behavior mismatches go untested without integration tests. 2 for saying mocks aren't real without naming contract drift. 0 for claiming 100% mocked unit tests guarantee production behavior.",
+          "max_score": 4
+        },
+        {
+          "id": "reasoning",
+          "name": "Reasoning",
+          "description": "4 for connecting mock return stubs to hidden contract divergence (wrong status codes, field names, constraint errors, or network timeouts). 2 for mentioning integration tests are needed without explaining why mocks hide errors. 0 for assuming mocks validate external APIs.",
+          "max_score": 4
+        },
+        {
+          "id": "application",
+          "name": "Concrete application",
+          "description": "2 for an example like a mocked DB query returning a dict while the real SQL column was renamed or raises a unique constraint error. 1 for a vague API change mention. 0 for no concrete example.",
+          "max_score": 2
+        }
       ]
     },
-    "status": "draft \u2014 requires expert review"
+    "status": "draft — requires expert review",
+    "apply": "Write the test cases you would add for a function split_bill(total, people) that divides a positive restaurant bill evenly among people.",
+    "edge_case": "Why can mocking a database or external API in unit tests let a production bug slip through even when all unit tests pass?"
   },
   {
     "id": "git",
@@ -886,16 +1306,58 @@
           "description": "Uses an appropriate example or applies reasoning to the stated situation.",
           "max_score": 2
         }
+      ],
+      "apply": [
+        {
+          "id": "correctness",
+          "name": "Correctness",
+          "description": "4 for fetching/pulling origin/main, merging or rebasing onto the updated main on the feature branch, resolving any conflicts, running tests, and pushing the branch. 2 for pulling without testing or conflict handling. 0 for working directly on main without syncing.",
+          "max_score": 4
+        },
+        {
+          "id": "reasoning",
+          "name": "Reasoning",
+          "description": "4 for explaining how integrating upstream main on your branch surfaces conflicts locally before review and keeps history/behavior verified. 2 for noting syncing avoids surprises without explaining why. 0 for ignoring upstream changes until production.",
+          "max_score": 4
+        },
+        {
+          "id": "application",
+          "name": "Concrete application",
+          "description": "2 for a concrete sequence like git fetch origin, git merge origin/main (or rebase), resolve conflicts, run test suite, git push. 1 for listing commands without order/testing. 0 for no concrete workflow.",
+          "max_score": 2
+        }
+      ],
+      "edge_case": [
+        {
+          "id": "correctness",
+          "name": "Correctness",
+          "description": "4 for identifying rewritten history: force-push overwrites remote commits, causing teammates' local branches to diverge and potentially drop commits or reintroduce old changes. 2 for saying it overwrites remote work without explaining divergence. 0 for claiming force push is safe on shared branches.",
+          "max_score": 4
+        },
+        {
+          "id": "reasoning",
+          "name": "Reasoning",
+          "description": "4 for tracing how changing commit SHAs breaks teammates' parent pointers so their next pull/merge either duplicates history or fails, whereas --force-with-lease or avoiding rewrites on shared branches protects others' work. 2 for mentioning lost commits without SHA divergence. 0 for confusing push --force with normal push.",
+          "max_score": 4
+        },
+        {
+          "id": "application",
+          "name": "Concrete application",
+          "description": "2 for a scenario where Teammate B bases commit C on Commit B, Teammate A force-pushes over Commit B, and Teammate B's pull/merge conflicts or wipes A's edits. 1 for a brief warning. 0 for no concrete scenario.",
+          "max_score": 2
+        }
       ]
     },
-    "status": "draft \u2014 requires expert review"
+    "status": "draft — requires expert review",
+    "apply": "You are working on a feature branch while teammates merged updates into main. What Git steps keep your branch up to date and ready for review without losing your work?",
+    "edge_case": "What goes wrong if you run git push --force on a shared branch that teammates have already pulled and built new commits on?"
   },
   {
     "id": "authorization",
     "title": "Authentication and authorization",
     "explain": "How does authentication differ from authorization?",
     "defend": "Does being logged in mean a user can access every record?",
-    "transfer": "A user changes an invoice ID in the URL and sees another customer\u2019s invoice. Where should the access check happen?",
+    "transfer": "A user changes an invoice ID in the URL and sees another customer’s invoice. Where should the access check happen?",
     "lesson": "Authentication establishes identity; authorization decides permitted actions on resources. Enforce access checks on the server for each relevant resource and request. Hiding a button or using unpredictable IDs is not a substitute for access control. Check ownership or policy before returning data.",
     "keywords": [
       "identity",
@@ -952,7 +1414,7 @@
         {
           "id": "correctness",
           "name": "Correctness",
-          "description": "Accurately answers: A user changes an invoice ID in the URL and sees another customer\u2019s invoice. Where should the access check happen? Avoids misconceptions contradicted by the concept reference.",
+          "description": "Accurately answers: A user changes an invoice ID in the URL and sees another customer’s invoice. Where should the access check happen? Avoids misconceptions contradicted by the concept reference.",
           "max_score": 4
         },
         {
@@ -967,8 +1429,50 @@
           "description": "Uses an appropriate example or applies reasoning to the stated situation.",
           "max_score": 2
         }
+      ],
+      "apply": [
+        {
+          "id": "correctness",
+          "name": "Correctness",
+          "description": "4 for checking the authenticated user's workspace role on the server inside the DELETE /projects/:id handler (returning 403 Forbidden for non-Admins) while allowing GET for Members. 2 for hiding the delete button in the UI alone or omitting role lookup. 0 for checking only if logged in.",
+          "max_score": 4
+        },
+        {
+          "id": "reasoning",
+          "name": "Reasoning",
+          "description": "4 for explaining that UI checks only help UX while server-side per-endpoint, per-resource role checks block direct API calls by authenticated non-Admins. 2 for stating server checks are required without distinguishing authn vs authz. 0 for relying on client state.",
+          "max_score": 4
+        },
+        {
+          "id": "application",
+          "name": "Concrete application",
+          "description": "2 for showing middleware/handler verifying session user_id -> querying membership role for that workspace -> allowing GET for Member/Admin and rejecting DELETE with 403 for Member. 1 for mentioning 403 without resource membership lookup. 0 for no concrete example.",
+          "max_score": 2
+        }
+      ],
+      "edge_case": [
+        {
+          "id": "correctness",
+          "name": "Correctness",
+          "description": "4 for identifying that client-controlled data (request body, unsigned cookies, headers) can be forged by any logged-in user to claim role='admin'. 2 for saying clients can't be trusted without naming forgery. 0 for assuming login prevents users from editing requests.",
+          "max_score": 4
+        },
+        {
+          "id": "reasoning",
+          "name": "Reasoning",
+          "description": "4 for distinguishing authentication (proving who the user is) from tamper-proof server authorization (looking up roles from server DB or signed/verified server session/token). 2 for mentioning server lookup without contrasting signed vs raw client input. 0 for trusting HTTPS to prevent request tampering by the user.",
+          "max_score": 4
+        },
+        {
+          "id": "application",
+          "name": "Concrete application",
+          "description": "2 for an example where a logged-in Member sends {\"role\": \"admin\"} in curl/DevTools and gains admin access unless the server reads the role from its database/signed token. 1 for mentioning DevTools tampering alone. 0 for no concrete example.",
+          "max_score": 2
+        }
       ]
     },
-    "status": "draft \u2014 requires expert review"
+    "status": "draft — requires expert review",
+    "apply": "A project management app has Workspace Admins and Members. Where and how would you enforce that only Admins can delete a project while Members can still view it?",
+    "edge_case": "Why can trusting a role claim sent in a client request body or an unverified cookie allow privilege escalation even when the user is legitimately logged in?"
   }
 ]

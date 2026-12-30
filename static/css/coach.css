@@ -254,6 +254,16 @@ aside svg { color: var(--blue); }
 .trail .warning { font-size: 13px; color: var(--sub); }
 .feedback { padding: 12px; border-radius: 10px; background: var(--soft); }
 .trail .score { color: var(--success); font-weight: 700; }
+.rubric-grid { display: grid; gap: 10px; margin-top: 12px; }
+.criterion { padding: 11px 13px; border-radius: 10px; border: 1px solid var(--edge); background: var(--card); }
+.criterion-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.criterion-head strong { font-size: 13.5px; color: var(--ink); }
+.criterion-badge { font-size: 12px; font-weight: 700; padding: 2px 9px; border-radius: 999px; white-space: nowrap; }
+.criterion-badge.good { background: color-mix(in srgb, var(--success) 16%, transparent); color: var(--success); }
+.criterion-badge.mid { background: color-mix(in srgb, var(--blue) 15%, transparent); color: var(--blue); }
+.criterion-badge.low { background: color-mix(in srgb, #e07a5f 18%, transparent); color: #d96b43; }
+.criterion-feedback { font-size: 13.5px; color: var(--sub); line-height: 1.5; margin-top: 6px; }
+.followup { padding: 10px 12px; border-radius: 10px; border-left: 3px solid var(--blue); background: var(--soft); font-size: 13.5px; color: var(--ink); }
 .quote { border-left: 3px solid var(--blue); padding-left: 12px; font-style: italic; }
 #inline-trail { margin-bottom: 24px; padding-block: 14px; border-block: 1px solid var(--edge); }
 #inline-trail summary { color: var(--blue); font-weight: 650; }
@@ -373,7 +383,7 @@ dialog::backdrop { background: #0a204573; backdrop-filter: blur(4px); }
   .tile svg { width: 24px; height: 24px; }
   .topic { margin: 20px 0; }
   .steps { justify-content: space-between; margin-bottom: 20px; }
-  .steps li { flex-direction: column; gap: 6px; position: relative; font-size: 13px; width: 25%; }
+  .steps li { flex-direction: column; gap: 6px; position: relative; font-size: 12px; width: 20%; text-align: center; }
   .steps li:not(:last-child)::after { position: absolute; top: 15px; left: calc(50% + 21px); width: calc(100% - 42px); margin: 0; }
   .sheet, .trail-panel { padding: 20px; }
   .sheet h2 { margin: 7px 0 18px; }
