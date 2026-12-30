@@ -17,6 +17,7 @@ class EvaluationTests(unittest.TestCase):
         self.assertNotIn('RUBRIC_SENTINEL',prompts[0]);self.assertNotIn('REFERENCE_SENTINEL',prompts[0])
         self.assertIn('RUBRIC_SENTINEL',prompts[1]);self.assertNotIn('REFERENCE_SENTINEL',prompts[1])
         self.assertIn('REFERENCE_SENTINEL',prompts[2])
+        self.assertLess(prompts[2].index('criterion_scores'), prompts[2].index('overall_score'))
     def test_live_failure_never_becomes_demo(self):
         with patch('services.evaluator.call_live_llm',return_value=None):
             with self.assertRaises(RuntimeError):
